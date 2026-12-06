@@ -37,7 +37,7 @@ def _extract_content_text(message: Dict[str, Any]) -> str:
 
 
 class OpenRouterProvider(LLMProvider):
-    """OpenRouter Chat Completions provider (default model: openai/gpt-oss-120b)."""
+    """OpenRouter Chat Completions LLM provider."""
 
     supports_concurrency: bool = True
 

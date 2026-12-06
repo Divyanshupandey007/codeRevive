@@ -308,6 +308,57 @@ def extract_implicated_bean_stems(raw_logs: str) -> List[str]:
     return stems
 
 
+_TEMPLATE_NAME_RE = re.compile(
+    r'(?:template\s*:\s*["\']([^"\']+)["\']|templates/([A-Za-z0-9_./-]+\.x?html))',
+    re.IGNORECASE,
+)
+
+
+def extract_implicated_template_paths(
+    raw_logs: str,
+    failed_tests: List[TestFailure],
+    repo_path: Path,
+) -> List[str]:
+    """Extract existing Thymeleaf/HTML template paths referenced in runtime errors."""
+    combined_parts = [raw_logs or ""]
+    for t in failed_tests or []:
+        if t.failure_message:
+            combined_parts.append(t.failure_message)
+        if t.stack_trace:
+            combined_parts.append(t.stack_trace)
+    combined = "\n".join(combined_parts)
+    if not any(
+        hint in combined.lower()
+        for hint in ("thymeleaf", "templateinputexception", "templateprocessingexception", "templates/")
+    ):
+        return []
+    repo_root = Path(repo_path).resolve()
+    templates_root = (repo_root / "src" / "main" / "resources" / "templates").resolve()
+    if not templates_root.is_dir():
+        return []
+    found: List[str] = []
+    for match in _TEMPLATE_NAME_RE.finditer(combined):
+        raw_name = (match.group(1) or match.group(2) or "").strip().lstrip("/")
+        if not raw_name:
+            continue
+        candidates = (
+            [raw_name]
+            if raw_name.endswith((".html", ".xhtml"))
+            else [f"{raw_name}.html", f"{raw_name}.xhtml"]
+        )
+        for cand in candidates:
+            try:
+                target = (templates_root / cand).resolve()
+                target.relative_to(templates_root)
+            except (OSError, ValueError):
+                continue
+            if target.is_file():
+                rel = target.relative_to(repo_root).as_posix()
+                if rel not in found:
+                    found.append(rel)
+    return found
+
+
 def extract_runtime_log_excerpt(raw_logs: str, max_chars: int = 2000) -> str:
     interesting: List[str] = []
     for line in raw_logs.splitlines():

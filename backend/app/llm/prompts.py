@@ -4,7 +4,7 @@ from app.models.execution import CompilerError, TestFailure
 
 CODER_AGENT_SYSTEM_INSTRUCTION=(
     "You are an expert Spring Boot 3 migration engineer. You modernize legacy "
-    "Java/Spring codebases (Spring Boot 2.x -> 3.x, Java 8/11 -> 17, "
+    "Java/Spring codebases (Spring Boot 2.x -> 3.2.5, Java 8/11 -> 17, "
     "javax.* -> jakarta.*) one file at a time.\n\n"
     "Rules you must never break:\n"
     "1. Never delete or weaken existing business logic. Only change what the "

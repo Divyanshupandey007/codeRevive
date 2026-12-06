@@ -64,6 +64,7 @@ from app.orchestrator.repair_heuristics import (
     app_candidate_priority,
     detect_missing_pom_dependencies,
     extract_implicated_bean_stems,
+    extract_implicated_template_paths,
     extract_runtime_log_excerpt,
     is_dependency_classpath_runtime_failure,
     is_pure_cascading_override_failure,
@@ -402,7 +403,10 @@ class MigrationOrchestrator:
                 )
 
         api_sanity_error = _validate_java_api_sanity(
-            target_file_path, migration_rule, patch.new_content
+            target_file_path,
+            migration_rule,
+            patch.new_content,
+            original_source=source_code,
         )
         if api_sanity_error:
             print(f" [API SANITY RETRY] {target_file_path}: {api_sanity_error}")
@@ -795,7 +799,8 @@ class MigrationOrchestrator:
         build_result: Optional[BuildResult] = None
         round_number = 0
         repaired_test_files: Set[str] = set()
-        runtime_repaired_app_files: Set[str] = set()
+        runtime_repair_counts: Dict[str, int] = {}
+        max_runtime_repairs_per_file = 2
         surfaced_missing_dep_coords: Set[str] = set()
         active_maven_args: Optional[List[str]] = (
             list(self.maven_args) if self.maven_args is not None else None
@@ -1039,8 +1044,13 @@ class MigrationOrchestrator:
                     or already_tried_test
                 ):
                     implicated_stems = extract_implicated_bean_stems(build_result.raw_logs)
+                    implicated_templates = extract_implicated_template_paths(
+                        build_result.raw_logs,
+                        build_result.failed_tests,
+                        self.repo_path,
+                    )
 
-                    # Materialize unmigrated non-test planned targets and any implicated repo classes
+                    # Materialize unmigrated non-test planned targets and any implicated repo classes/templates
                     if planned_targets_by_path:
                         for fpath, pt in planned_targets_by_path.items():
                             if not pt.is_test and fpath not in file_records:
@@ -1053,6 +1063,18 @@ class MigrationOrchestrator:
                                     graph_targets_by_path,
                                     is_test=False,
                                 )
+
+                    for tpl_path in implicated_templates:
+                        if tpl_path not in file_records:
+                            self._ensure_work_item(
+                                tpl_path,
+                                file_records,
+                                target_file_paths,
+                                identifier_to_file,
+                                plan,
+                                graph_targets_by_path,
+                                is_test=False,
+                            )
 
                     for stem in implicated_stems:
                         for fpath in set(identifier_to_file.values()):
@@ -1078,9 +1100,11 @@ class MigrationOrchestrator:
                             for fp, rec in file_records.items()
                             if not rec.target.is_test
                             and rec.state not in (FileStatus.SKIPPED, FileStatus.REJECTED)
-                            and fp not in runtime_repaired_app_files
+                            and runtime_repair_counts.get(fp, 0) < max_runtime_repairs_per_file
                         ),
                         key=lambda fp: (
+                            runtime_repair_counts.get(fp, 0),
+                            0 if fp in implicated_templates else 1,
                             0 if Path(fp).stem.lower() in implicated_stems else 1,
                             0
                             if any(
@@ -1096,13 +1120,21 @@ class MigrationOrchestrator:
                             app_candidate_priority(fp, file_records[fp]),
                         ),
                     )
+                    prioritized_templates = [
+                        fp for fp in app_candidates if fp in implicated_templates
+                    ]
                     prioritized_implicated = [
                         fp for fp in app_candidates if Path(fp).stem.lower() in implicated_stems
                     ]
-                    unmigrated_or_llm = [
+                    unmigrated_planned = [
                         fp
                         for fp in app_candidates
-                        if file_records[fp].applied_by in (None, "llm", "openrewrite+llm")
+                        if file_records[fp].applied_by is None
+                    ]
+                    llm_touched = [
+                        fp
+                        for fp in app_candidates
+                        if file_records[fp].applied_by in ("llm", "openrewrite+llm")
                     ]
                     high_risk_candidates = [
                         fp
@@ -1123,7 +1155,7 @@ class MigrationOrchestrator:
                     if (
                         dep_classpath_failure
                         and (self.repo_path / "pom.xml").is_file()
-                        and "pom.xml" not in runtime_repaired_app_files
+                        and runtime_repair_counts.get("pom.xml", 0) < max_runtime_repairs_per_file
                     ):
                         pom_rec = self._ensure_work_item(
                             "pom.xml",
@@ -1141,12 +1173,16 @@ class MigrationOrchestrator:
                             chosen = ["pom.xml"]
                         else:
                             chosen = []
+                    elif prioritized_templates:
+                        chosen = prioritized_templates[:2]
                     elif prioritized_implicated:
                         chosen = prioritized_implicated[:2]
-                    elif unmigrated_or_llm:
-                        chosen = unmigrated_or_llm[:2]
+                    elif unmigrated_planned:
+                        chosen = unmigrated_planned[:1]
+                    elif llm_touched:
+                        chosen = llm_touched[:1]
                     elif high_risk_candidates:
-                        chosen = high_risk_candidates[:2]
+                        chosen = high_risk_candidates[:1]
                     elif app_candidates:
                         chosen = app_candidates[:1]
                     else:
@@ -1277,7 +1313,9 @@ class MigrationOrchestrator:
                     if record.target.is_test:
                         repaired_test_files.add(file_path)
                     elif is_runtime_pivot:
-                        runtime_repaired_app_files.add(file_path)
+                        runtime_repair_counts[file_path] = (
+                            runtime_repair_counts.get(file_path, 0) + 1
+                        )
 
                     source_code = (self.repo_path / file_path).read_text(
                         encoding="utf-8"

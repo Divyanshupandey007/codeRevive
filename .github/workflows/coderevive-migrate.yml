@@ -8,7 +8,7 @@ on:
         required: true
         default: "https://github.com/kazuki43zoo/mybatis-spring-boot-jpetstore.git"
       target_spring_boot:
-        description: "Target Spring Boot 3.x version"
+        description: "Target Spring Boot version (3.2.5)"
         required: true
         default: "3.2.5"
       target_java:
@@ -60,7 +60,7 @@ jobs:
       CODEREVIVE_DEFAULT_RETRY_BUDGET: ${{ inputs.retry_budget }}
       CODEREVIVE_LLM_PROVIDER: ${{ inputs.llm_provider || vars.CODEREVIVE_LLM_PROVIDER || 'gemini' }}
       CODEREVIVE_LLM_MODEL: ${{ inputs.llm_model || vars.CODEREVIVE_LLM_MODEL || '' }}
-      CODEREVIVE_GEMINI_MODEL: ${{ vars.CODEREVIVE_GEMINI_MODEL || 'gemini-2.5-flash' }}
+      CODEREVIVE_GEMINI_MODEL: ${{ vars.CODEREVIVE_GEMINI_MODEL || '' }}
       CODEREVIVE_NVIDIA_MODEL: ${{ vars.CODEREVIVE_NVIDIA_MODEL || '' }}
       CODEREVIVE_OPENROUTER_MODEL: ${{ vars.CODEREVIVE_OPENROUTER_MODEL || '' }}
       # LLM API keys are provided by GitHub Secrets and never reach the frontend.

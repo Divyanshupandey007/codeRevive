@@ -5,13 +5,13 @@
 
 # CodeRevive
 
-*Autonomous Spring Boot 2.x to 3.x migration agent powered by OpenRewrite, structured LLMs, and hardened Docker sandboxes*
+*Autonomous Spring Boot 2.x to 3.2.5 (Java 17) migration agent powered by OpenRewrite, structured LLMs, and hardened Docker sandboxes*
 
 [![Migration Workflow](https://img.shields.io/github/actions/workflow/status/Divyanshupandey007/codeRevive/coderevive-migrate.yml?style=flat-square&label=Migration%20Workflow)](https://github.com/Divyanshupandey007/codeRevive/actions/workflows/coderevive-migrate.yml)
 ![Python >= 3.11](https://img.shields.io/badge/Python-%3E%3D3.11-3776ab?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Angular 21](https://img.shields.io/badge/Angular-21-dd0031?style=flat-square&logo=angular&logoColor=white)
-![Spring Boot 2.x to 3.x](https://img.shields.io/badge/Spring%20Boot-2.x%20%E2%86%92%203.x-6db33f?style=flat-square&logo=springboot&logoColor=white)
+![Spring Boot 2.x to 3.2.5](https://img.shields.io/badge/Spring%20Boot-2.x%20%E2%86%92%203.2.5-6db33f?style=flat-square&logo=springboot&logoColor=white)
 ![Docker Sandbox](https://img.shields.io/badge/Sandbox-Docker-2496ed?style=flat-square&logo=docker&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
 
@@ -19,7 +19,7 @@
 
 </div>
 
-CodeRevive automates upgrading legacy **Spring Boot 2.x (Java 8/11)** Maven applications to **Spring Boot 3.x (Java 17)**. Rather than relying solely on unconstrained LLM edits, it combines deterministic AST/OpenRewrite recipes for mechanical upgrades with diagnostic-driven LLM refactoring inside a hardened Docker build sandbox—enforcing strict pre- and post-execution integrity checks before committing a single change.
+CodeRevive automates upgrading legacy **Spring Boot 2.x (Java 8/11)** Maven applications to **Spring Boot 3.2.5 (Java 17)**. Rather than relying solely on unconstrained LLM edits, it combines deterministic AST/OpenRewrite recipes for mechanical upgrades with diagnostic-driven LLM refactoring inside a hardened Docker build sandbox—enforcing strict pre- and post-execution integrity checks before committing a single change.
 
 > [!NOTE]
 > The `pytest` test suite and offline evaluation benchmark run deterministically without Docker or external LLM API keys. Full end-to-end compilation of migrated Java repositories requires Docker with the `coderevive-maven-chrome:17` sandbox image.
@@ -27,7 +27,7 @@ CodeRevive automates upgrading legacy **Spring Boot 2.x (Java 8/11)** Maven appl
 ## Features
 
 - **Hybrid Deterministic + AI Pipeline**: Runs OpenRewrite (`rewrite-maven-plugin` or a fast local AST/POM fallback) for high-confidence mechanical transforms (`pom.xml` BOM alignment, Jakarta EE namespaces, Thymeleaf `spring5` → `spring6`, `LocalServerPort`) and invokes LLMs only for complex architectural refactorings (`WebSecurityConfigurerAdapter` → `SecurityFilterChain`, template and configuration updates).
-- **Multi-Provider LLM Routing**: Supports **Google Gemini** (`gemini-2.5-flash`), **OpenRouter** (`openai/gpt-oss-120b`), and **NVIDIA NIM** (`mistralai/mistral-large-2-instruct`) with bounded concurrent repair waves across independent files.
+- **Multi-Provider LLM Routing**: Supports **Google Gemini**, **OpenRouter**, and **NVIDIA NIM** (with configurable per-provider model overrides via environment variables) and bounded concurrent repair waves across independent files.
 - **Hardened Docker Sandbox & Dynamic Sidecars**: Builds and tests migrated code inside an isolated container (`cap-drop=ALL`, `no-new-privileges`, memory/CPU/PID limits, Chrome/ChromeDriver for browser tests). Automatically provisions ephemeral `mysql:8.0`, `postgres:16-alpine`, `redis:7-alpine`, or `mongo:7` sidecars when detected in `pom.xml` or app config, tearing them down after verification (with a non-destructive H2/test-profile fallback).
 - **Pre-Commit Integrity Guardrails**: Applies a strict Jakarta EE allowlist (preserving Java SE `javax.sql.*`, `javax.crypto.*`, `javax.net.*`, `javax.xml.parsers.*`), rejects out-of-target file writes (`SecurityViolationError`) and forbidden APIs (`Runtime.getRuntime().exec`, `ProcessBuilder`, `System.exit`), verifies public method signatures and baseline test counts before `git commit`, and rolls back on any failure.
 - **Angular 21 Migration Console**: Web interface with a job Launcher, real-time Pipeline Monitor, and Audit Report featuring `diff2html` unified diff inspection and artifact downloads.
@@ -41,7 +41,7 @@ Repository (Git URL or local path)
    ▼
 [1. Ingestion & Planning]
    ├── GitWorkspaceManager  ──▶ Isolated branch & workspace copy (never mutates original repo)
-   ├── PomParser (lxml)     ──▶ Dynamic MigrationPlan (target Boot 3.x, Java 17, BOM overrides)
+   ├── PomParser (lxml)     ──▶ Dynamic MigrationPlan (target Boot 3.2.5, Java 17, BOM overrides)
    ├── JavaAstParser        ──▶ Tree-sitter AST (method signatures, test bodies, Jakarta allowlist)
    └── DependencyGraph      ──▶ NetworkX topological order & blast-radius analysis
    │
@@ -160,7 +160,7 @@ python backend/app/orchestrator/run_migration.py [OPTIONS]
 
 Options:
   --repo-url <url>             Target Git URL or local repository path (default: CODEREVIVE_REPO_URL)
-  --target-boot <version>      Target Spring Boot 3.x version          (default: 3.2.5)
+  --target-boot <version>      Target Spring Boot version              (default: 3.2.5)
   --target-java <version>      Target Java version                     (default: 17)
   --branch <name>              Isolated migration branch name          (default: migration/spring-boot-3)
   --openrewrite-mode <mode>    hybrid | deterministic | maven_only     (default: hybrid)
@@ -203,7 +203,7 @@ All configuration uses the `CODEREVIVE_` prefix (see [`backend/.env.example`](ba
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `CODEREVIVE_REPO_URL` | `mybatis-spring-boot-jpetstore` | Default target repository URL. |
-| `CODEREVIVE_TARGET_SPRING_BOOT_VERSION` | `3.2.5` | Target Spring Boot 3.x version. |
+| `CODEREVIVE_TARGET_SPRING_BOOT_VERSION` | `3.2.5` | Target Spring Boot version (`3.2.5`). |
 | `CODEREVIVE_TARGET_JAVA_VERSION` | `17` | Target Java version. |
 | `CODEREVIVE_OPENREWRITE_MODE` | `hybrid` | OpenRewrite strategy (`hybrid`, `deterministic`, or `maven_only`). |
 | `CODEREVIVE_DEFAULT_RETRY_BUDGET` | `5` | Maximum sandbox build/repair rounds. |
@@ -224,7 +224,7 @@ All configuration uses the `CODEREVIVE_` prefix (see [`backend/.env.example`](ba
 
 CodeRevive supports a three-tier production architecture:
 
-1. **Frontend** — Angular 21 static app hosted on [Cloudflare Pages](https://pages.cloudflare.com). Communicates exclusively with the FastAPI REST API.
+1. **Frontend** — Angular 21 static app hosted on [Cloudflare Pages](https://pages.cloudflare.com) with a same-origin Cloudflare Pages Function proxy (`frontend/functions/api/[[path]].js`) forwarding `/api/*` requests to the FastAPI backend (configurable via the `CODEREVIVE_BACKEND_URL` Pages environment variable). This avoids browser CORS issues and works behind corporate firewalls that block third-party backend hostnames.
 2. **Backend** — Containerized FastAPI server (`backend/Dockerfile`) deployed on **Hostless** (`CODEREVIVE_API_HOST=0.0.0.0`, port `8000` or platform `$PORT`).
 3. **Migration Execution** — Ephemeral GitHub Actions `ubuntu-24.04` runners triggered via `.github/workflows/coderevive-migrate.yml` (`workflow_dispatch`).
 
@@ -300,7 +300,7 @@ Measured with the deterministic mock LLM paired with real Tree-sitter AST analys
 ## Scope and Limitations
 
 > [!IMPORTANT]
-> CodeRevive currently targets **single-module Maven** Spring Boot 2.x → 3.x projects with standard `src/main/java`, `src/test/java`, and `src/main/resources` layouts. Multi-module Maven projects (`<modules>` in root `pom.xml`) and Gradle builds are explicitly rejected in the current release.
+> CodeRevive currently targets **single-module Maven** Spring Boot 2.x → **3.2.5 (Java 17)** projects with standard `src/main/java`, `src/test/java`, and `src/main/resources` layouts. Multi-module Maven projects (`<modules>` in root `pom.xml`) and Gradle builds are explicitly rejected in the current release.
 
 ## License
 

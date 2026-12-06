@@ -93,7 +93,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--target-boot",
         default=settings.target_spring_boot_version,
-        help=f"Target Spring Boot 3.x version. Default: {settings.target_spring_boot_version}",
+        help=f"Target Spring Boot version. Default: {settings.target_spring_boot_version}",
     )
     parser.add_argument(
         "--target-java",
