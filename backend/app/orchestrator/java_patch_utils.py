@@ -47,7 +47,10 @@ def strip_java_comments_and_strings(source: str) -> str:
 
 
 def validate_java_api_sanity(
-    file_path: str, migration_rule: str, patched: str
+    file_path: str,
+    migration_rule: str,
+    patched: str,
+    original_source: Optional[str] = None,
 ) -> Optional[str]:
     if not file_path.endswith(".java"):
         return None
@@ -75,6 +78,20 @@ def validate_java_api_sanity(
             "Remove EVERY Hibernate 5 reference—including inline fully-qualified names—and migrate them "
             "to Hibernate 6 / Jakarta Persistence Criteria."
         )
+    if original_source:
+        orig_stripped = strip_java_comments_and_strings(original_source)
+        if (
+            "logoutRequestMatcher" in orig_stripped
+            and "AntPathRequestMatcher" in orig_stripped
+            and "logoutRequestMatcher" not in stripped
+        ):
+            return (
+                "The original security configuration used `logoutRequestMatcher(new AntPathRequestMatcher(...))` "
+                "so GET logout links work with CSRF enabled, but the patch dropped `logoutRequestMatcher`. "
+                "Preserve `.logoutRequestMatcher(new AntPathRequestMatcher(...))` (and its "
+                "`org.springframework.security.web.util.matcher.AntPathRequestMatcher` import) inside "
+                "`http.logout(logout -> ...)` instead of replacing it with `logoutUrl(...)`."
+            )
     return None
 
 

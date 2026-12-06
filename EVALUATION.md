@@ -1,6 +1,6 @@
 # Real-World Migration Evaluation
 
-This document records end-to-end Spring Boot 2.x → 3.x migration results produced by CodeRevive against **11 public GitHub Maven repositories** spanning Spring Boot `2.1.6` through `2.7.18` (Java 8, 11, and 17). Every metric below is extracted directly from CodeRevive's exported `MigrationRunSummary` JSON audit reports.
+This document records end-to-end Spring Boot 2.x → **3.2.5 (Java 17)** migration results produced by CodeRevive against **11 public GitHub Maven repositories** spanning Spring Boot `2.1.6` through `2.7.18` (Java 8, 11, and 17). Every metric below is extracted directly from CodeRevive's exported `MigrationRunSummary` JSON audit reports.
 
 ## Methodology
 

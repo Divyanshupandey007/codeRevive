@@ -142,6 +142,7 @@ class Settings(BaseSettings):
             "http://127.0.0.1:3000",
         ]
     )
+    cors_allowed_origin_regex: Optional[str] = r"^https://([a-z0-9-]+\.)?coderevive\.pages\.dev$"
     cors_allow_credentials: bool = True
     cors_allowed_methods: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: [
@@ -226,7 +227,15 @@ class Settings(BaseSettings):
             "nvidia": self.nvidia_model,
             "openrouter": self.openrouter_model,
         }
-        resolved = (model_by_provider.get(resolved_provider) or "").strip()
+        default_by_provider = {
+            "gemini": _DEFAULT_GEMINI_MODEL,
+            "nvidia": _DEFAULT_NVIDIA_MODEL,
+            "openrouter": _DEFAULT_OPENROUTER_MODEL,
+        }
+        resolved = (
+            (model_by_provider.get(resolved_provider) or "").strip()
+            or default_by_provider.get(resolved_provider, "")
+        ).strip()
         return resolved or resolved_provider
 
     def has_explicit_llm_model_config(self, provider: Optional[str] = None) -> bool:

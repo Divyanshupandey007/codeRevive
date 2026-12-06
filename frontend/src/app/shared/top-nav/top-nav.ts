@@ -3,6 +3,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { CodeReviveService } from '../../core/services/code-revive.service';
 
+const PROVIDER_LABELS: Record<string, string> = {
+  gemini: 'Gemini',
+  nvidia: 'NVIDIA NIM',
+  openrouter: 'OpenRouter',
+};
+
 @Component({
   selector: 'app-top-nav',
   imports: [RouterLink, RouterLinkActive],
@@ -17,10 +23,15 @@ export class TopNav {
   readonly llmLabel = computed(() => {
     const c = this.api.config();
     if (!c) {
-      return 'No LLM found';
+      return this.api.configStatus() === 'loading'
+        ? 'Connecting…'
+        : 'Backend unreachable';
     }
-    const label = (c.llm_model ?? c.llm_provider ?? '').trim();
-    return label || '—';
+    const providerKey = (c.llm_provider ?? '').trim().toLowerCase();
+    if (!providerKey) {
+      return 'No LLM configured';
+    }
+    return PROVIDER_LABELS[providerKey] ?? c.llm_provider.trim();
   });
 
   readonly monitorLink = computed(() => {
@@ -36,8 +47,10 @@ export class TopNav {
     this.api.loadConfig(true);
     if (typeof window !== 'undefined') {
       const timer = setInterval(() => {
-        this.api.loadConfig(true);
-      }, 10_000);
+        if (!this.api.config()) {
+          this.api.loadConfig(true);
+        }
+      }, 5_000);
       this.destroyRef.onDestroy(() => clearInterval(timer));
     }
   }

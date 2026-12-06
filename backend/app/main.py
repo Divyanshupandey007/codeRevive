@@ -239,7 +239,7 @@ def create_app() -> FastAPI:
     """Build and configure the production FastAPI application."""
     app_instance = FastAPI(
         title="CodeRevive Migration Engine API",
-        description="Automated Spring Boot 2.x to 3.x Migration Engine",
+        description="Automated Spring Boot 2.x to 3.2.5 (Java 17) Migration Engine",
         version="1.0.0",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
@@ -360,10 +360,11 @@ def create_app() -> FastAPI:
         max_body_bytes=settings.max_request_body_bytes,
     )
 
-    if settings.cors_allowed_origins:
+    if settings.cors_allowed_origins or settings.cors_allowed_origin_regex:
         app_instance.add_middleware(
             CustomCORSMiddleware,
             allow_origins=settings.cors_allowed_origins,
+            allow_origin_regex=settings.cors_allowed_origin_regex,
             allow_credentials=settings.cors_allow_credentials,
             allow_methods=settings.cors_allowed_methods,
             allow_headers=settings.cors_allowed_headers,

@@ -469,8 +469,8 @@ class NvidiaNimProvider(LLMProvider):
 
         # Use fast non-thinking mode by default for bulk passes so 100% of max_tokens goes
         # to code output, but automatically engage model thinking on stubborn repair retries
-        # (repeat failures / NO-OP retries / elevated temperature) so thinking models like
-        # Nemotron Ultra can reason through tricky compiler type/import conflicts.
+        # (repeat failures / NO-OP retries / elevated temperature) so reasoning-capable
+        # models can work through tricky compiler type/import conflicts.
         is_stubborn_repair = (
             temperature >= 0.2
             or "REPEAT REPAIR FAILURE" in prompt

@@ -68,6 +68,10 @@ class DeterministicRewritePass:
     )
     _CREATE_SQL_QUERY_RE = re.compile(r"\.createSQLQuery\s*\(")
     _OPENAPI_TAG_RE = re.compile(r"@Tag\s*\(([^)]*)\)")
+    _THYMELEAF_REQUEST_STATUS_RE = re.compile(
+        r"#request\.getAttribute\(\s*['\"](?:javax|jakarta)\.servlet\.error\.status_code['\"]\s*\)\s*"
+        r"(ge|gt|le|lt|eq|ne|>=|>|<=|<|==|!=)\s*(\d+)"
+    )
 
     @classmethod
     def _normalize_openapi_tag_annotations(cls, source: str) -> str:
@@ -552,6 +556,17 @@ class DeterministicRewritePass:
         return updated
 
     @classmethod
+    def transform_template_resource(cls, content: str) -> str:
+        """Apply safe Thymeleaf 3.1 / Jakarta EE fixes to HTML/XHTML templates."""
+        updated = cls._THYMELEAF_REQUEST_STATUS_RE.sub(
+            r"status != null and status \1 \2",
+            content,
+        )
+        if "javax.servlet.error." in updated:
+            updated = updated.replace("javax.servlet.error.", "jakarta.servlet.error.")
+        return updated
+
+    @classmethod
     def apply_to_repo(cls, repo_path: Path, plan: MigrationPlan) -> OpenRewriteExecutionResult:
         modified_files: List[str] = []
         diffs: Dict[str, str] = {}
@@ -619,6 +634,26 @@ class DeterministicRewritePass:
                 )
                 if updated != original:
                     cfg_file.write_text(updated, encoding="utf-8")
+                    modified_files.append(rel)
+                    diffs[rel] = "".join(
+                        difflib.unified_diff(
+                            original.splitlines(keepends=True),
+                            updated.splitlines(keepends=True),
+                            fromfile=f"a/{rel}",
+                            tofile=f"b/{rel}",
+                        )
+                    )
+
+        templates_dir = repo_path / "src" / "main" / "resources" / "templates"
+        if templates_dir.is_dir():
+            for tpl_file in sorted(templates_dir.rglob("*")):
+                if not tpl_file.is_file() or tpl_file.suffix.lower() not in (".html", ".xhtml"):
+                    continue
+                rel = tpl_file.relative_to(repo_path).as_posix()
+                original = tpl_file.read_text(encoding="utf-8", errors="ignore")
+                updated = cls.transform_template_resource(original)
+                if updated != original:
+                    tpl_file.write_text(updated, encoding="utf-8")
                     modified_files.append(rel)
                     diffs[rel] = "".join(
                         difflib.unified_diff(

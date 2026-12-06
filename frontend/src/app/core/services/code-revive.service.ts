@@ -16,6 +16,7 @@ import {
 } from '../models/api.models';
 
 export type BackendStatus = 'checking' | 'connected' | 'disconnected';
+export type ConfigStatus = 'loading' | 'loaded' | 'error';
 
 const ACTIVE_JOB_STORAGE_KEY = 'coderevive_active_job_id';
 
@@ -26,15 +27,12 @@ const ACTIVE_JOB_STORAGE_KEY = 'coderevive_active_job_id';
 @Injectable({ providedIn: 'root' })
 export class CodeReviveService {
   private readonly http = inject(HttpClient);
-  private readonly api =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1')
-      ? '/api'
-      : 'https://coderevive.hostless.app/api';
+  private readonly api = '/api';
 
   readonly backendStatus = signal<BackendStatus>('checking');
+  readonly configStatus = signal<ConfigStatus>('loading');
   readonly config = signal<BackendConfig | null>(null);
+  private configInFlight = false;
   readonly jobs = signal<MigrationJobRecord[]>([]);
   readonly jobsTotal = signal(0);
   readonly latestAvailable = signal<boolean | null>(null);
@@ -83,14 +81,33 @@ export class CodeReviveService {
 
   /** GET /api/config — active non-secret backend defaults (LLM provider, targets). */
   loadConfig(force = false): void {
+    if (this.configInFlight) {
+      return;
+    }
     if (!force && this.config()) {
       return;
+    }
+    this.configInFlight = true;
+    if (!this.config()) {
+      this.configStatus.set('loading');
     }
     this.http
       .get<BackendConfig>(`${this.api}/config`)
       .pipe(
-        tap((c) => this.config.set(c)),
-        catchError(() => of(null))
+        tap((c) => {
+          this.config.set(c);
+          this.configStatus.set('loaded');
+          this.backendStatus.set('connected');
+          this.configInFlight = false;
+        }),
+        catchError(() => {
+          this.configInFlight = false;
+          if (!this.config()) {
+            this.configStatus.set('error');
+          }
+          this.backendStatus.set('disconnected');
+          return of(null);
+        })
       )
       .subscribe();
   }

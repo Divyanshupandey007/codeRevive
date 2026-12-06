@@ -291,7 +291,8 @@ SPRING_BOOT_3_RULES: List[MigrationRule] = [
             "3. When injecting a PasswordEncoder field/bean, use the `org.springframework.security.crypto.password.PasswordEncoder` interface (not concrete `BCryptPasswordEncoder`) unless a concrete `BCryptPasswordEncoder` bean is explicitly defined, so Spring DI matches `@Bean PasswordEncoder` configurations cleanly.\n"
             "4. If configure(AuthenticationManagerBuilder) exists only to wire UserDetailsService and PasswordEncoder, Spring Security 6 auto-wires existing UserDetailsService and PasswordEncoder beans; remove unused @Autowired fields if no longer needed, or expose an AuthenticationManager @Bean via AuthenticationConfiguration (instead of authenticationManagerBean()).\n"
             "5. If configure(WebSecurity) exists, expose a @Bean WebSecurityCustomizer using `web.ignoring().requestMatchers(...)` (not `antMatchers`).\n"
-            "6. Add any necessary new imports and preserve all security rules and proper multi-line formatting."
+            "6. If http.logout() uses logoutRequestMatcher(new AntPathRequestMatcher(...)), preserve it verbatim (including the org.springframework.security.web.util.matcher.AntPathRequestMatcher import) inside logout(logout -> logout.logoutRequestMatcher(new AntPathRequestMatcher(...))...) — NEVER replace it with logoutUrl(...), because logoutUrl(...) only accepts POST when CSRF is enabled and breaks GET /logout links. Also preserve loginPage(...), defaultSuccessUrl(...), logoutSuccessUrl(...), deleteCookies(...), and permitAll().\n"
+            "7. Add any necessary new imports and preserve all security rules and proper multi-line formatting."
         ),
         commit_summary="remove WebSecurityConfigurerAdapter (Spring Security 6)",
         deterministic_capable=False,
